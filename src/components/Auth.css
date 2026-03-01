@@ -24,7 +24,7 @@
 
 .auth-header h1 {
   font-family: 'Inter', sans-serif;
-  color: #fff;
+  color: var(--accent-text, #fde047);
   font-size: 2rem;
   font-weight: 800;
   margin: 0;
@@ -39,6 +39,16 @@
   margin: 0.35rem 0 0;
   letter-spacing: 0.18em;
   text-transform: uppercase;
+}
+
+.auth-name-row {
+  display: flex;
+  gap: 0.6rem;
+}
+
+.auth-name-row input {
+  flex: 1;
+  min-width: 0;
 }
 
 .auth-form input {
@@ -61,17 +71,17 @@
 
 .auth-form input:focus {
   outline: none;
-  border-color: rgba(99, 102, 241, 0.7);
+  border-color: var(--accent, #eab308);
   background: rgba(255, 255, 255, 0.11);
 }
 
 .auth-form button[type='submit'] {
   width: 100%;
   padding: 0.88rem;
-  background: rgba(99, 102, 241, 0.85);
-  border: 1px solid rgba(129, 140, 248, 0.4);
+  background: var(--accent-dim, rgba(234, 179, 8, 0.85));
+  border: 1px solid var(--accent-border, rgba(234, 179, 8, 0.4));
   border-radius: 12px;
-  color: white;
+  color: #0d1117;
   font-family: 'Inter', sans-serif;
   font-size: 0.95rem;
   font-weight: 700;
@@ -81,8 +91,8 @@
 }
 
 .auth-form button[type='submit']:hover:not(:disabled) {
-  background: rgba(99, 102, 241, 1);
-  box-shadow: 0 6px 24px rgba(99, 102, 241, 0.45);
+  background: var(--accent, #eab308);
+  box-shadow: 0 6px 24px var(--accent-glow, rgba(234, 179, 8, 0.45));
 }
 
 .auth-form button[type='submit']:disabled {
@@ -117,5 +127,5 @@
 }
 
 .auth-switch:hover {
-  color: rgba(255, 255, 255, 0.85);
+  color: var(--accent-text, #fde047);
 }

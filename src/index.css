@@ -4,6 +4,46 @@
   box-sizing: border-box;
 }
 
+/* ── Theme CSS Variables ───────────────────────────────────────────────────── */
+
+:root {
+  --accent: #eab308;
+  --accent-rgb: 234, 179, 8;
+  --accent-dim: rgba(234, 179, 8, 0.75);
+  --accent-glow: rgba(234, 179, 8, 0.35);
+  --accent-soft: rgba(234, 179, 8, 0.12);
+  --accent-border: rgba(234, 179, 8, 0.35);
+  --accent-text: #fde047;
+
+  /* Sidebar (left) in colorful mode */
+  --sidebar-accent: #eab308;
+  --sidebar-accent-soft: rgba(234, 179, 8, 0.12);
+  /* YouTube panel (right) in colorful mode */
+  --yt-accent: #f97316;
+  --yt-accent-soft: rgba(249, 115, 22, 0.12);
+  /* Chat bubbles in colorful mode */
+  --chat-accent: #eab308;
+  --chat-accent-soft: rgba(234, 179, 8, 0.12);
+}
+
+/* Colorful mode overrides */
+body.colorful {
+  --sidebar-accent: #06b6d4;
+  --sidebar-accent-soft: rgba(6, 182, 212, 0.12);
+  --sidebar-accent-border: rgba(6, 182, 212, 0.3);
+  --yt-accent: #f97316;
+  --yt-accent-soft: rgba(249, 115, 22, 0.12);
+  --chat-accent: #a855f7;
+  --chat-accent-soft: rgba(168, 85, 247, 0.12);
+  --accent: #a855f7;
+  --accent-rgb: 168, 85, 247;
+  --accent-dim: rgba(168, 85, 247, 0.75);
+  --accent-glow: rgba(168, 85, 247, 0.35);
+  --accent-soft: rgba(168, 85, 247, 0.12);
+  --accent-border: rgba(168, 85, 247, 0.35);
+  --accent-text: #d8b4fe;
+}
+
 html,
 body {
   margin: 0;
@@ -16,15 +56,61 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 
-  /* Deep gradient background — glass panels float on top of this */
   background: #0d1117;
   background-image:
-    radial-gradient(ellipse at 20% 50%, rgba(99, 102, 241, 0.18) 0%, transparent 55%),
-    radial-gradient(ellipse at 80% 20%, rgba(139, 92, 246, 0.14) 0%, transparent 50%),
-    radial-gradient(ellipse at 60% 80%, rgba(59, 130, 246, 0.12) 0%, transparent 50%),
-    linear-gradient(160deg, #0d1117 0%, #131929 50%, #0d1230 100%);
+    radial-gradient(ellipse at 20% 50%, rgba(234, 179, 8, 0.15) 0%, transparent 55%),
+    radial-gradient(ellipse at 80% 20%, rgba(202, 138, 4, 0.10) 0%, transparent 50%),
+    radial-gradient(ellipse at 60% 80%, rgba(251, 191, 36, 0.08) 0%, transparent 50%),
+    linear-gradient(160deg, #0d1117 0%, #13120a 50%, #0d1117 100%);
   background-attachment: fixed;
   color: rgba(255, 255, 255, 0.85);
+  transition: background-image 0.5s ease;
+}
+
+body.colorful {
+  background-image:
+    radial-gradient(ellipse at 15% 50%, rgba(6, 182, 212, 0.15) 0%, transparent 50%),
+    radial-gradient(ellipse at 85% 20%, rgba(249, 115, 22, 0.12) 0%, transparent 45%),
+    radial-gradient(ellipse at 60% 85%, rgba(168, 85, 247, 0.14) 0%, transparent 50%),
+    linear-gradient(160deg, #0d1117 0%, #0d0f1a 50%, #0d1117 100%);
+}
+
+/* Blue theme */
+body.blue {
+  --accent: #3b82f6;
+  --accent-rgb: 59, 130, 246;
+  --accent-dim: rgba(59, 130, 246, 0.75);
+  --accent-glow: rgba(59, 130, 246, 0.35);
+  --accent-soft: rgba(59, 130, 246, 0.12);
+  --accent-border: rgba(59, 130, 246, 0.35);
+  --accent-text: #93c5fd;
+  --chat-accent-soft: rgba(59, 130, 246, 0.25);
+  --yt-accent: #38bdf8;
+  --yt-accent-soft: rgba(56, 189, 248, 0.12);
+
+  background-image:
+    radial-gradient(ellipse at 20% 50%, rgba(59, 130, 246, 0.15) 0%, transparent 55%),
+    radial-gradient(ellipse at 80% 20%, rgba(56, 189, 248, 0.10) 0%, transparent 50%),
+    linear-gradient(160deg, #0d1117 0%, #090f1a 50%, #0d1117 100%);
+}
+
+/* Green theme */
+body.green {
+  --accent: #22c55e;
+  --accent-rgb: 34, 197, 94;
+  --accent-dim: rgba(34, 197, 94, 0.75);
+  --accent-glow: rgba(34, 197, 94, 0.35);
+  --accent-soft: rgba(34, 197, 94, 0.12);
+  --accent-border: rgba(34, 197, 94, 0.35);
+  --accent-text: #86efac;
+  --chat-accent-soft: rgba(34, 197, 94, 0.2);
+  --yt-accent: #16a34a;
+  --yt-accent-soft: rgba(22, 163, 74, 0.12);
+
+  background-image:
+    radial-gradient(ellipse at 20% 50%, rgba(34, 197, 94, 0.13) 0%, transparent 55%),
+    radial-gradient(ellipse at 80% 20%, rgba(22, 163, 74, 0.10) 0%, transparent 50%),
+    linear-gradient(160deg, #0d1117 0%, #0a1210 50%, #0d1117 100%);
 }
 
 #root {

@@ -47,7 +47,7 @@ app.get('/api/status', async (req, res) => {
 
 app.post('/api/users', async (req, res) => {
   try {
-    const { username, password, email } = req.body;
+    const { username, password, email, firstName, lastName } = req.body;
     if (!username || !password)
       return res.status(400).json({ error: 'Username and password required' });
     const name = String(username).trim().toLowerCase();
@@ -58,6 +58,8 @@ app.post('/api/users', async (req, res) => {
       username: name,
       password: hashed,
       email: email ? String(email).trim().toLowerCase() : null,
+      firstName: firstName ? String(firstName).trim() : '',
+      lastName: lastName ? String(lastName).trim() : '',
       createdAt: new Date().toISOString(),
     });
     res.json({ ok: true });
@@ -76,7 +78,12 @@ app.post('/api/users/login', async (req, res) => {
     if (!user) return res.status(401).json({ error: 'User not found' });
     const ok = await bcrypt.compare(password, user.password);
     if (!ok) return res.status(401).json({ error: 'Invalid password' });
-    res.json({ ok: true, username: name });
+    res.json({
+      ok: true,
+      username: name,
+      firstName: user.firstName || '',
+      lastName: user.lastName || '',
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -201,6 +208,185 @@ app.get('/api/messages', async (req, res) => {
       };
     });
     res.json(msgs);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ── YouTube Channel Data Download (Server-Sent Events) ─────────────────────
+
+app.get('/api/youtube/channel-stream', async (req, res) => {
+  const { channelUrl, maxVideos } = req.query;
+  if (!channelUrl) {
+    return res.status(400).json({ error: 'channelUrl required' });
+  }
+
+  const max = Math.min(Math.max(parseInt(maxVideos, 10) || 10, 1), 100);
+
+  // SSE headers
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Connection', 'keep-alive');
+  res.flushHeaders();
+
+  const { spawn } = require('child_process');
+
+  const send = (event, data) => {
+    res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+  };
+
+  try {
+    send('progress', { pct: 2, msg: `Fetching playlist from ${channelUrl}…` });
+
+    // Step 1: Get list of video IDs from the channel's /videos page
+    const playlistUrl = channelUrl.replace(/\/$/, '') + '/videos';
+    const ids = await new Promise((resolve, reject) => {
+      const args = [
+        '-m', 'yt_dlp',
+        '--flat-playlist',
+        '--playlist-end', String(max),
+        '--print', 'id',
+        '--no-warnings',
+        '--quiet',
+        playlistUrl,
+      ];
+      const child = spawn('python3', args);
+      let out = '';
+      child.stdout.on('data', (d) => { out += d.toString(); });
+      child.stderr.on('data', () => { });
+      child.on('close', (code) => {
+        const list = out.trim().split('\n').filter(Boolean);
+        if (!list.length) reject(new Error('No videos found. Check the channel URL.'));
+        else resolve(list);
+      });
+    });
+
+    send('progress', { pct: 10, msg: `Found ${ids.length} video IDs. Downloading metadata…` });
+
+    const videos = [];
+    for (let i = 0; i < ids.length; i++) {
+      const videoId = ids[i];
+      const videoUrl = `https://www.youtube.com/watch?v=${videoId}`;
+      const pct = 10 + Math.round(((i + 1) / ids.length) * 85);
+      send('progress', { pct, msg: `[${i + 1}/${ids.length}] ${videoId}` });
+
+      try {
+        // Get full metadata JSON
+        const meta = await new Promise((resolve, reject) => {
+          const args = ['-m', 'yt_dlp', '-j', '--no-warnings', '--quiet', videoUrl];
+          const child = spawn('python3', args);
+          let out = '';
+          child.stdout.on('data', (d) => { out += d.toString(); });
+          child.stderr.on('data', () => { });
+          child.on('close', () => {
+            try { resolve(JSON.parse(out)); }
+            catch { reject(new Error('Failed to parse video metadata')); }
+          });
+        });
+
+        // Try to get transcript (auto-captions)
+        let transcript = null;
+        try {
+          transcript = await new Promise((resolve) => {
+            const args = [
+              '-m', 'yt_dlp',
+              '--write-auto-sub',
+              '--sub-lang', 'en',
+              '--sub-format', 'srv3',
+              '--skip-download',
+              '--no-warnings',
+              '--quiet',
+              '-o', `/tmp/yt_transcript_${videoId}`,
+              videoUrl,
+            ];
+            const child = spawn('python3', args);
+            child.on('close', () => {
+              const fs = require('fs');
+              const path = `/tmp/yt_transcript_${videoId}.en.srv3`;
+              if (fs.existsSync(path)) {
+                try {
+                  const raw = fs.readFileSync(path, 'utf8');
+                  // Extract plain text from srv3 XML
+                  const texts = [];
+                  const re = /<p[^>]*>(.*?)<\/p>/g;
+                  let m;
+                  while ((m = re.exec(raw)) !== null) {
+                    texts.push(m[1].replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&#39;/g, "'").trim());
+                  }
+                  resolve(texts.join(' ').slice(0, 5000));
+                  fs.unlinkSync(path);
+                } catch { resolve(null); }
+              } else {
+                resolve(null);
+              }
+            });
+          });
+        } catch { /* transcript optional */ }
+
+        videos.push({
+          title: meta.title || '',
+          description: (meta.description || '').slice(0, 2000),
+          transcript: transcript || null,
+          duration: meta.duration || null,
+          releaseDate: meta.upload_date || null,
+          viewCount: meta.view_count || null,
+          likeCount: meta.like_count || null,
+          commentCount: meta.comment_count || null,
+          videoUrl: meta.webpage_url || videoUrl,
+          thumbnail: meta.thumbnail || null,
+        });
+      } catch (err) {
+        send('progress', { pct, msg: `  ⚠ Skipped ${videoId}: ${err.message}` });
+      }
+    }
+
+    // Auto-save to a downloads/ folder (NOT public/ to prevent React dev server from refreshing)
+    const path = require('path');
+    const fs = require('fs');
+    const downloadsDir = path.join(__dirname, '..', 'downloads');
+    if (!fs.existsSync(downloadsDir)) {
+      fs.mkdirSync(downloadsDir, { recursive: true });
+    }
+    // Extract channel name from URL for the filename
+    const channelHandle = channelUrl.replace(/https?:\/\/(www\.)?youtube\.com\/@?/, '').split('/')[0] || 'channel';
+    const safeHandle = channelHandle.replace(/[^a-zA-Z0-9_-]/g, '_');
+    const jsonPath = path.join(downloadsDir, `${safeHandle}_channel_data.json`);
+    try {
+      fs.writeFileSync(jsonPath, JSON.stringify(videos, null, 2), 'utf8');
+      send('progress', { pct: 99, msg: `💾 Saved to downloads/${safeHandle}_channel_data.json` });
+    } catch (fsErr) {
+      send('progress', { pct: 99, msg: `⚠ Could not auto-save: ${fsErr.message}` });
+    }
+
+    send('progress', { pct: 98, msg: 'Finalizing…' });
+    send('done', { videos, savedPath: `${safeHandle}_channel_data.json` });
+    res.end();
+  } catch (err) {
+    send('error-event', { error: err.message });
+    res.end();
+  }
+});
+
+// ── Save JSON to downloads/ folder (explicit save endpoint) ────────────────────
+
+app.post('/api/youtube/save-json', (req, res) => {
+  const { filename, data } = req.body;
+  if (!filename || !data) {
+    return res.status(400).json({ error: 'filename and data required' });
+  }
+
+  const path = require('path');
+  const fs = require('fs');
+  const downloadsDir = path.join(__dirname, '..', 'downloads');
+  if (!fs.existsSync(downloadsDir)) {
+    fs.mkdirSync(downloadsDir, { recursive: true });
+  }
+  const safeName = filename.replace(/[^a-zA-Z0-9_.-]/g, '_');
+  const filePath = path.join(downloadsDir, safeName);
+
+  try {
+    fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf8');
+    res.json({ ok: true, path: safeName });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
